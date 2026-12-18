@@ -1,6 +1,7 @@
 // All the paint: the lamplit vintage workshop (pegboard, car silhouette, plank
 // workbench, hanging-lamp glow, vignette) and the big metal-framed spare-part
 // cards, every part illustrated in canvas shapes — no images, no emoji.
+// Card rules text wraps clear of the corner stat badges (clean-cover pass).
 import { FAMILIES } from './cards.js';
 
 export const W = 1280;
@@ -228,9 +229,10 @@ export function drawCard(ctx, x, y, w, h, card, opts = {}) {
   // family label
   ctx.fillStyle = fam.colour; ctx.font = `900 ${Math.max(11, h * 0.066)}px Georgia, serif`;
   ctx.fillText('◆ ' + fam.label + ' ◆', w / 2, ay + ah + h * 0.09);
-  // rules text
+  // rules text — wrapped narrow enough that the ATK/DEF badges (r=22 at the
+  // bottom corners) never cover the first/last characters of a line
   ctx.fillStyle = '#f2e7d0'; ctx.font = `600 ${Math.max(11, h * 0.066)}px Georgia, serif`;
-  wrapText(ctx, card.text, w / 2, ay + ah + h * 0.175, w - 72, h * 0.076, 3);
+  wrapText(ctx, card.text, w / 2, ay + ah + h * 0.175, w - 96, h * 0.076, 3);
   // cost gem: bensin drop, top-left, overlapping the frame
   drawCostGem(ctx, 17, 17, card.cost);
   // attack / defence badges, huge

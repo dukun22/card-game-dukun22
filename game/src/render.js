@@ -89,6 +89,8 @@ function bensinPips(ctx, x, y, bensin, label) {
 function drawButtons(ctx, app) {
   for (const btn of buttonsFor(app)) {
     if (!btn.label) continue;
+    // Clean cover staging: only the primary duel button, no menu/mute clutter.
+    if (app.coverBanner && btn.id !== 'endturn') continue;
     const hover = app.hoverButton === btn.id;
     const g = ctx.createLinearGradient(btn.x, btn.y, btn.x, btn.y + btn.h);
     if (btn.primary) { g.addColorStop(0, hover ? '#ffb52e' : '#f58a1a'); g.addColorStop(1, '#b95400'); }
@@ -169,9 +171,91 @@ function duelistPlate(ctx, x, y, name, sub, who, colour) {
   }
 }
 
+// Clean cover layout (shot=1 staging only, app.coverBanner): the normal duel
+// table is too dense for a 1280x480 thumbnail — log plate, face-down rival
+// hand, deck piles and the title all collided. This variant keeps the same
+// duel state but stages it like the title screen: clear title on top, four
+// hero played cards in the middle, one combo ribbon, a mini hand strip and
+// slim side plates. No log, no face-down clutter, nothing clipped.
+function coverPlate(ctx, x, y, name, sub, who, colour) {
+  plate(ctx, x, y, 224, 122);
+  ctx.fillStyle = '#fff8ea'; ctx.font = '900 19px Georgia, serif'; ctx.textAlign = 'left';
+  fitText(ctx, name.toUpperCase(), 196);
+  ctx.fillText(name.toUpperCase(), x + 14, y + 26);
+  ctx.fillStyle = 'rgba(242,231,208,.75)'; ctx.font = 'italic 600 13px Georgia, serif';
+  fitText(ctx, sub, 196);
+  ctx.fillText(sub, x + 14, y + 45);
+  hpBar(ctx, x + 14, y + 52, 196, who.hp, who.maxHp, colour);
+  bensinPips(ctx, x + 4, y + 102, who.bensin, 'BENSIN');
+  if (who.armour > 0) {
+    ctx.fillStyle = '#2e7fc7'; ctx.beginPath(); ctx.arc(x + 198, y + 24, 16, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#f4d98a'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(String(who.armour), x + 198, y + 30);
+  }
+}
+
+function drawCoverDuel(ctx, app) {
+  const duel = app.duel;
+  drawTitleBanner(ctx, 640, 0, 0.72);
+  // Slim side plates: rival top-left, you bottom-left, score/combos right.
+  coverPlate(ctx, 16, 78, duel.bengkel.rival, duel.bengkel.name + ' · ' + duel.bengkel.town, duel.rival, '#e83a2e');
+  plate(ctx, 16, 210, 224, 62, 'TURNAMEN 5 BENGKEL');
+  ctx.fillStyle = '#f2e7d0'; ctx.font = '700 15px Georgia, serif'; ctx.textAlign = 'left';
+  ctx.fillText('40 kartu · 4 keluarga · 4 kombo', 30, 256);
+  coverPlate(ctx, 16, 282, 'KAMU', 'Montir penantang', duel.player, '#3fbf5a');
+  plate(ctx, 1040, 78, 224, 104, 'SKOR & GILIRAN');
+  ctx.fillStyle = '#fff8ea'; ctx.font = '900 36px Georgia, serif'; ctx.textAlign = 'left';
+  ctx.fillText(String(duel.score), 1056, 132);
+  ctx.font = '700 16px Georgia, serif'; ctx.fillStyle = '#ffd34b';
+  ctx.fillText(`Giliran ${duel.turn} · Kombo ${duel.combos} · +150`, 1056, 160);
+  plate(ctx, 1040, 192, 224, 144, 'KOMBO KELUARGA');
+  const shortCombo = ['+7 damage', 'def + heal', 'draw + bensin', '+12 armour'];
+  Object.values(FAMILIES).forEach((fam, i) => {
+    const armed = duel.player.playedThisTurn.some((c) => FAMILIES[c.family] === fam);
+    ctx.fillStyle = armed ? '#ffe45e' : fam.colour;
+    ctx.font = '900 15px Georgia, serif'; ctx.textAlign = 'left';
+    ctx.fillText((armed ? '★ ' : '◆ ') + fam.label, 1056, 228 + i * 27);
+    ctx.fillStyle = '#f2e7d0'; ctx.font = '600 13px Georgia, serif'; ctx.textAlign = 'right';
+    ctx.fillText(shortCombo[i], 1250, 228 + i * 27);
+  });
+  ctx.textAlign = 'left';
+  // Four hero played cards: rival pair left, your combo pair right, VS badge.
+  const rivalPlayed = duel.rival.playedThisTurn.slice(-2);
+  const playerPlayed = duel.player.playedThisTurn.slice(-2);
+  rivalPlayed.forEach((card, i) =>
+    drawCard(ctx, 262 + i * 184, 78, 176, 246, card, { angle: -0.02 + i * 0.02 }));
+  playerPlayed.forEach((card, i) =>
+    drawCard(ctx, 658 + i * 184, 78, 176, 246, card,
+      { angle: 0.02 - i * 0.02, glow: i === playerPlayed.length - 1 ? '#ffe45e' : null }));
+  ctx.fillStyle = '#b95400'; ctx.beginPath(); ctx.arc(640, 196, 28, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff8ea'; ctx.font = '900 22px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('VS', 640, 204);
+  // Damage hit-marker on the rival card corner, clear of names and HP bars.
+  ctx.fillStyle = '#e83a2e'; ctx.beginPath(); ctx.arc(266, 82, 27, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff8ea'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '900 21px Georgia, serif';
+  ctx.fillText('-20', 266, 90);
+  // Combo ribbon under the hero cards — text on its own dark plate.
+  ctx.fillStyle = 'rgba(20,10,2,.9)'; roundRect(ctx, 400, 334, 480, 42, 14); ctx.fill();
+  ctx.strokeStyle = '#ff9d2e'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#ff9d2e'; ctx.font = '900 27px Georgia, serif';
+  ctx.fillText('★ KOMBO PENGAPIAN! +7 ★', 640, 364);
+  // Hand strip as one readable pill (mini cards would be unreadable clutter):
+  // your five remaining cards by name, fully inside the frame.
+  ctx.fillStyle = 'rgba(16,11,6,.85)'; roundRect(ctx, 320, 392, 640, 40, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(232,179,75,.55)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#f2e7d0'; ctx.font = '700 16px Georgia, serif'; ctx.textAlign = 'center';
+  const handNames = duel.player.hand.slice(0, 5).map((id) => cardById(id).name).join(' · ');
+  fitText(ctx, 'TANGAN KAMU: ' + handNames, 616);
+  ctx.fillText('TANGAN KAMU: ' + handNames, 640, 418);
+}
+
 function drawDuel(ctx, app, t) {
   drawWorkshop(ctx, t);
   const duel = app.duel;
+  if (app.coverBanner) { drawCoverDuel(ctx, app); drawButtons(ctx, app); return; }
   ctx.save();
   if (app.shake > 0) ctx.translate((Math.random() - 0.5) * app.shake, (Math.random() - 0.5) * app.shake);
   const rn = duel.rival.hand.length;

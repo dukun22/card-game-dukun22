@@ -1,9 +1,10 @@
 // Deterministic screenshot staging behind ?shot=1..4&seed=N. Each scene builds
 // a real duel through the real rules, then freezes the most readable moment:
-// 1 = cover duel mid-combo with damage numbers and the GARAGE DUEL banner,
+// 1 = clean cover duel mid-combo: clear GARAGE DUEL title, four big played
+// cards, slim side plates, one combo ribbon (see drawCoverDuel in render.js),
 // 2 = title screen with fanned hero cards, 3 = tournament map + collection,
 // 4 = victory screen with stats (and the loss screen shown beside it).
-import { FAMILIES, cardById } from './cards.js';
+import { cardById } from './cards.js';
 import { endTurn, newDuel, playCard } from './state.js';
 
 function forceHand(duelist, ids) {
@@ -46,15 +47,15 @@ export function stageShot(app, shot, seed) {
   // Rival already played two cards this round; yours answer with the combo.
   forceHand(duel.rival, ['turbo', 'karbu', 'banslick', 'header']);
   duel.rival.playedThisTurn = [cardById('turbo'), cardById('banslick')];
-  forceHand(duel.player, ['busi', 'koil', 'radiator', 'turbo', 'kunci', 'oli', 'karbu']);
+  forceHand(duel.player, ['busi', 'busiirid', 'radiator', 'turbo', 'kunci', 'oli', 'karbu']);
   duel.player.bensin = 6;
   playCard(duel, 'player', 0); // Busi Racing, 5 damage
-  playCard(duel, 'player', 0); // Koil Pengapian, 7 + combo 7
+  playCard(duel, 'player', 0); // Busi Iridium, 8 + combo 7 (short card text, reads clean)
   duel.player.bensin = 2;
-  duel.rival.hp = 14;
+  duel.rival.hp = 13;
   duel.log = [
     'KOMBO Ledakan Pengapian! +7',
-    'Kamu main Koil Pengapian',
+    'Kamu main Busi Iridium',
     'Kamu main Busi Racing',
     'Ci Meimei main Ban Slick',
     'Ci Meimei main Turbo Jadul',
@@ -62,17 +63,15 @@ export function stageShot(app, shot, seed) {
   ];
   app.duel = duel;
   app.screen = 'duel';
+  // Clean cover staging: render.js drawCoverDuel stages this state with a
+  // clear title, four big played cards and slim plates. FX stay minimal —
+  // one damage number in open space, sparks only around the combo card,
+  // nothing over HP bars, card names or the title.
   app.coverBanner = true;
   app.comboGlow = true;
-  app.hoverCard = 2;
-  app.fx.push(
-    { type: 'banner', text: 'KOMBO PENGAPIAN!', sub: FAMILIES.pengapian.combo + ' · +7 damage', colour: '#ff9d2e', age: 0.35, life: 2.6 },
-    { type: 'float', text: '-19', x: 332, y: 150, colour: '#ff5147', size: 52, age: 0.12, life: 1.8 },
-    { type: 'float', text: '+150 KOMBO', x: 950, y: 84, colour: '#ffd34b', size: 27, age: 0.12, life: 1.8 },
-    { type: 'float', text: '-10', x: 332, y: 410, colour: '#ff5147', size: 34, age: 0.3, life: 1.8 },
-  );
-  sparkBurst(app, 760, 190, '#ffe45e', 30);
-  sparkBurst(app, 140, 70, '#ff9d2e', 18);
+  app.hoverCard = -1;
+  // No floating FX on the cover: the -20 hit-marker and combo ribbon are
+  // drawn by drawCoverDuel in fixed open space, so nothing covers text.
 }
 
 export { endTurn };
